@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giving Effective Feedback (SBI) – Demo Course</title>
+<style>
+:root{--accent:#1B6A73;--bg:#f5f8f8;--ink:#1f2a2c;--ok:#2e7d32;--bad:#c62828}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--accent);color:#fff;padding:14px 20px}header h1{margin:0;font-size:18px}
+#bar{height:6px;background:#cfe3e5}#fill{height:6px;width:0;background:#f2a900;transition:width .3s}
+main{max-width:760px;margin:24px auto;padding:0 16px}
+.card{background:#fff;border-radius:10px;padding:24px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+h2{margin-top:0;color:var(--accent)}
+button{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:10px 18px;font-size:15px;cursor:pointer}
+button.alt{background:#fff;color:var(--accent);border:2px solid var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+.nav{display:flex;justify-content:space-between;margin-top:20px}
+.opt{display:block;width:100%;text-align:left;margin:8px 0;background:#fff;color:var(--ink);border:2px solid #cfd8da}
+.opt:hover:not(:disabled){border-color:var(--accent)}
+.opt.right{border-color:var(--ok);background:#e8f5e9}.opt.wrong{border-color:var(--bad);background:#ffebee}
+.fb{margin-top:12px;padding:12px;border-radius:6px;background:#eef6f7;display:none}
+.pill{display:inline-block;background:var(--accent);color:#fff;border-radius:4px;padding:2px 8px;font-weight:bold;margin-right:6px}
+.reveal{background:#eef6f7;border-left:4px solid var(--accent);padding:10px 14px;margin:10px 0;display:none}
+.small{font-size:13px;color:#5b6b6e}
+</style>
+</head>
+<body>
+<header><h1>Giving Effective Feedback: The SBI Model</h1></header>
+<div id="bar"><div id="fill"></div></div>
+<main><div class="card" id="screen"></div>
+<p class="small" id="status"></p></main>
+<script>
+/* ---------- Minimal SCORM 1.2 wrapper (works standalone if no LMS is found) ---------- */
+var SCORM=(function(){
+  var api=null,ok=false;
+  function find(w){var n=0;while(w&&!w.API&&w.parent&&w.parent!==w&&n<10){w=w.parent;n++}return w&&w.API?w.API:null}
+  function init(){api=find(window)||(window.opener?find(window.opener):null);
+    if(api){ok=String(api.LMSInitialize(""))==="true"}return ok}
+  function get(k){return ok?api.LMSGetValue(k):(localStorage.getItem("demo_"+k)||"")}
+  function set(k,v){if(ok){api.LMSSetValue(k,String(v))}else{try{localStorage.setItem("demo_"+k,v)}catch(e){}}}
+  function commit(){if(ok)api.LMSCommit("")}
+  function finish(){if(ok){api.LMSCommit("");api.LMSFinish("");ok=false}}
+  return{init:init,get:get,set:set,commit:commit,finish:finish,connected:function(){return ok}};
+})();
+
+/* ---------- Course content ---------- */
+var PASS=80;
+var quiz=[
+ {q:"Which statement follows the SBI model?",
+  o:["You're always negative in meetings.","In yesterday's client call (S), you interrupted Ana twice (B), and she stopped sharing ideas (I).","I think you have an attitude problem.","Everyone says you're hard to work with."],
+  a:1,f:"SBI is specific and observable: a Situation, a Behavior you can see or hear, and its Impact."},
+ {q:"What belongs in the Behavior (B) step?",
+  o:["Your interpretation of the person's intentions","What the person did that you could see or hear","The person's personality traits","What other people said about them"],
+  a:1,f:"Describe only observable facts. Intentions and traits are interpretations, which trigger defensiveness."},
+ {q:"After describing the impact, what is the best next move?",
+  o:["Move on to the next topic","Ask for the person's perspective and agree on next steps","Tell them how to fix it in detail","Send the summary to their manager"],
+  a:1,f:"Feedback is a conversation. Invite their view, then co-create the next step."}
+];
+var scenario={
+ text:"Your teammate Luis presented to leadership this morning. The data was strong, but he read from his slides and spoke very fast. Two directors looked at their phones. How do you open the feedback conversation?",
+ opts:[
+  {t:"\"Your presentation was boring. You need to be more engaging.\"",ok:false,f:"This is a judgment, not a behavior. It gives Luis nothing specific to change and invites defensiveness."},
+  {t:"\"In this morning's leadership review, you read directly from the slides and spoke quickly. I noticed two directors checking their phones, and I'd like to help the data land better.\"",ok:true,f:"Situation, observable behavior and impact, plus a collaborative tone. This is a strong opening."},
+  {t:"\"Everyone thought you were nervous.\"",ok:false,f:"Hearsay and interpretation. Stick to what you saw and heard yourself."}
+ ]};
+var screens=["intro","model","example","scenario","quiz","result"];
+var cur=0,visited={},answers=[],qIndex=0,score=0,scenarioDone=false,exampleSeen=0;
+var el=document.getElementById("screen");
+
+function pct(){return Math.round(cur/(screens.length-1)*100)}
+function bar(){document.getElementById("fill").style.width=pct()+"%"}
+function save(){SCORM.set("cmi.core.lesson_location",String(cur));
+  SCORM.set("cmi.suspend_data",JSON.stringify({c:cur,v:visited}));SCORM.commit()}
+function nav(back,nextOk,nextLabel){
+  return '<div class="nav">'+(back?'<button class="alt" onclick="go(-1)">Back</button>':'<span></span>')+
+  '<button id="next" '+(nextOk?'':'disabled')+' onclick="go(1)">'+(nextLabel||'Next')+'</button></div>'}
+function go(d){cur=Math.max(0,Math.min(screens.length-1,cur+d));render()}
+function unlock(){var b=document.getElementById("next");if(b)b.disabled=false}
+
+function render(){
+  var s=screens[cur];visited[s]=1;bar();save();
+  if(s==="intro"){
+    el.innerHTML='<h2>Welcome</h2><p>Feedback is one of the most powerful tools a leader has, and one of the most avoided. In about 5 minutes you will learn a simple structure to make it specific, respectful and useful.</p><p><b>By the end you will be able to:</b></p><ul><li>Describe the three parts of the SBI model</li><li>Tell observable behavior apart from judgment</li><li>Open a feedback conversation in a realistic scenario</li></ul>'+nav(false,true,"Start");
+  }else if(s==="model"){
+    el.innerHTML='<h2>The SBI model</h2><p>Click each step to see what it means.</p>'+
+    '<p><button class="alt" onclick="rv(0)"><span class="pill">S</span>Situation</button> <button class="alt" onclick="rv(1)"><span class="pill">B</span>Behavior</button> <button class="alt" onclick="rv(2)"><span class="pill">I</span>Impact</button></p>'+
+    '<div class="reveal" id="r0"><b>Situation:</b> Anchor the feedback in a specific time and place. "In yesterday\'s client call…" not "You always…"</div>'+
+    '<div class="reveal" id="r1"><b>Behavior:</b> State what you could see or hear, without interpreting intent. "You interrupted twice" not "You were rude."</div>'+
+    '<div class="reveal" id="r2"><b>Impact:</b> Share the effect on you, the team or the result. "…and the client lost the thread of the proposal."</div>'+nav(true,false);
+    window.seen={};
+  }else if(s==="example"){
+    el.innerHTML='<h2>Spot the difference</h2><p>Same situation, two ways of giving feedback. Click to compare.</p>'+
+    '<p><button class="alt" onclick="ex(0)">Version A</button> <button class="alt" onclick="ex(1)">Version B</button></p>'+
+    '<div class="reveal" id="e0">"You\'re disorganized. Your reports are always a mess."<br><br><b>Why it struggles:</b> Vague, global and personal. The person can only defend themselves.</div>'+
+    '<div class="reveal" id="e1">"In this week\'s sales report (S), three tables had different date formats and one total didn\'t match the source (B). I had to re-check the numbers before sending it on, which delayed the review by a day (I)."<br><br><b>Why it works:</b> Specific, observable and focused on the effect.</div>'+nav(true,false);
+    exampleSeen=0;
+  }else if(s==="scenario"){
+    var h='<h2>Your turn: choose the best opening</h2><p>'+scenario.text+'</p>';
+    scenario.opts.forEach(function(o,i){h+='<button class="opt" onclick="pick('+i+')">'+o.t+'</button>'});
+    h+='<div class="fb" id="sfb"></div>'+nav(true,scenarioDone);el.innerHTML=h;
+  }else if(s==="quiz"){renderQ()}
+  else{result()}
+}
+function rv(i){document.getElementById("r"+i).style.display="block";window.seen[i]=1;if(Object.keys(window.seen).length===3)unlock()}
+function ex(i){document.getElementById("e"+i).style.display="block";exampleSeen|=(1<<i);if(exampleSeen===3)unlock()}
+function pick(i){var o=scenario.opts[i],b=document.querySelectorAll(".opt"),fb=document.getElementById("sfb");
+  b.forEach(function(x,j){x.disabled=true;if(scenario.opts[j].ok)x.classList.add("right");else if(j===i)x.classList.add("wrong")});
+  fb.style.display="block";fb.innerHTML=(o.ok?"<b>Correct.</b> ":"<b>Not quite.</b> ")+o.f;scenarioDone=true;unlock()}
+function renderQ(){
+  var q=quiz[qIndex],h='<h2>Knowledge check ('+(qIndex+1)+'/'+quiz.length+')</h2><p>'+q.q+'</p>';
+  q.o.forEach(function(t,i){h+='<button class="opt" onclick="ans('+i+')">'+t+'</button>'});
+  h+='<div class="fb" id="qfb"></div><div class="nav"><span></span><button id="next" disabled onclick="nextQ()">'+(qIndex<quiz.length-1?"Next question":"See results")+'</button></div>';
+  el.innerHTML=h;
+}
+function ans(i){var q=quiz[qIndex],b=document.querySelectorAll(".opt"),fb=document.getElementById("qfb");
+  b.forEach(function(x,j){x.disabled=true;if(j===q.a)x.classList.add("right");else if(j===i)x.classList.add("wrong")});
+  if(i===q.a)score++;fb.style.display="block";fb.innerHTML=(i===q.a?"<b>Correct.</b> ":"<b>Not quite.</b> ")+q.f;unlock()}
+function nextQ(){if(qIndex<quiz.length-1){qIndex++;renderQ()}else{go(1)}}
+function result(){
+  var p=Math.round(score/quiz.length*100),passed=p>=PASS;
+  SCORM.set("cmi.core.score.min","0");SCORM.set("cmi.core.score.max","100");SCORM.set("cmi.core.score.raw",String(p));
+  SCORM.set("cmi.core.lesson_status",passed?"passed":"failed");SCORM.commit();
+  el.innerHTML='<h2>'+(passed?"Well done!":"Almost there")+'</h2><p>Your score: <b>'+p+'%</b> (passing: '+PASS+'%).</p>'+
+  '<p><b>Remember:</b> Situation, Behavior, Impact, then listen.</p>'+
+  '<div class="nav"><button class="alt" onclick="retry()">Retry quiz</button><button onclick="done()">Finish course</button></div>';
+}
+function retry(){score=0;qIndex=0;cur=screens.indexOf("quiz");render()}
+function done(){SCORM.finish();document.getElementById("status").textContent="Course finished. You can close this window.";}
+window.addEventListener("beforeunload",function(){if(SCORM.connected())SCORM.finish()});
+
+/* ---------- Start ---------- */
+SCORM.init();
+if(SCORM.connected()){
+  var st=SCORM.get("cmi.core.lesson_status");
+  if(st==="not attempted"||st==="")SCORM.set("cmi.core.lesson_status","incomplete");
+  try{var sd=JSON.parse(SCORM.get("cmi.suspend_data")||"{}");if(sd.v)visited=sd.v;}catch(e){}
+  document.getElementById("status").textContent="Connected to LMS (SCORM 1.2).";
+}else{document.getElementById("status").textContent="Demo mode: no LMS detected, progress is not reported.";}
+render();
+</script>
+</body>
+</html>
